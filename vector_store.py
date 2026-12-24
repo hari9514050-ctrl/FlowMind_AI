@@ -11,11 +11,15 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Initialize ChromaDB
+logger.info("CHROMADB: Initializing client")
+
 client = chromadb.PersistentClient(path="./chroma_db")
 
 collection = client.get_or_create_collection(
     name="flowmind_documents"
 )
+
+logger.info("CHROMADB: Collection initialized")
 
 
 def store_documents(documents):
@@ -41,7 +45,7 @@ def store_pdf_chunks(chunks, filename):
     if not chunks:
         raise ValueError("No text chunks found in PDF.")
 
-    start_time = time.time()
+    total_start = time.time()
 
     logger.info(
         "VECTOR STORE: Started indexing %s chunks",
@@ -54,16 +58,15 @@ def store_pdf_chunks(chunks, filename):
 
         batch = chunks[start:start + batch_size]
 
-        logger.info(
-            "VECTOR STORE: Starting embedding generation"
-        )
+        # Embedding generation
+        logger.info("EMBEDDING: Started")
 
         embedding_start = time.time()
 
         embeddings = generate_embeddings(batch)
 
         logger.info(
-            "VECTOR STORE: Embedding completed in %.2f seconds",
+            "EMBEDDING: Completed in %.2f seconds",
             time.time() - embedding_start
         )
 
@@ -83,21 +86,27 @@ def store_pdf_chunks(chunks, filename):
             for i in range(len(batch))
         ]
 
-        logger.info("VECTOR STORE: Starting ChromaDB upsert")
+        # ChromaDB Upsert
+        logger.info("CHROMADB UPSERT: Started")
 
         upsert_start = time.time()
 
-        collection.upsert(
-            ids=ids,
-            documents=batch,
-            embeddings=embeddings,
-            metadatas=metadatas
-        )
+        try:
+            collection.upsert(
+                ids=ids,
+                documents=batch,
+                embeddings=embeddings,
+                metadatas=metadatas
+            )
 
-        logger.info(
-            "VECTOR STORE: Upsert completed in %.2f seconds",
-            time.time() - upsert_start
-        )
+            logger.info(
+                "CHROMADB UPSERT: Completed in %.2f seconds",
+                time.time() - upsert_start
+            )
+
+        except Exception:
+            logger.exception("CHROMADB UPSERT: Failed")
+            raise
 
         logger.info(
             "Processed %s / %s chunks",
@@ -111,8 +120,8 @@ def store_pdf_chunks(chunks, filename):
     )
 
     logger.info(
-        "VECTOR STORE: Total indexing time %.2f seconds",
-        time.time() - start_time
+        "VECTOR STORE: Total time %.2f seconds",
+        time.time() - total_start
     )
 
 
