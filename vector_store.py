@@ -1,23 +1,16 @@
 
 import chromadb
 import uuid
-import time
 import logging
+import time
 
 from embedding import generate_embeddings
 
-
-# ==========================================================
-# LOGGING
-# ==========================================================
-
+# Logging setup
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-
-# ==========================================================
-# CHROMADB CONNECTION
-# ==========================================================
-
+# Initialize ChromaDB
 client = chromadb.PersistentClient(path="./chroma_db")
 
 collection = client.get_or_create_collection(
@@ -25,33 +18,14 @@ collection = client.get_or_create_collection(
 )
 
 
-# ==========================================================
-# STORE GENERAL DOCUMENTS
-# ==========================================================
-
 def store_documents(documents):
-    """Store general documents in ChromaDB."""
 
     if not documents:
         return
 
-    start_time = time.perf_counter()
-
-    # Generate embeddings
-    embedding_start = time.perf_counter()
-
     embeddings = generate_embeddings(documents)
 
-    logger.info(
-        "VECTOR STORE: Embedding generation took %.2f seconds",
-        time.perf_counter() - embedding_start
-    )
-
-    # Generate IDs
     ids = [str(uuid.uuid4()) for _ in documents]
-
-    # Store in ChromaDB
-    storage_start = time.perf_counter()
 
     collection.upsert(
         ids=ids,
@@ -59,46 +33,19 @@ def store_documents(documents):
         embeddings=embeddings
     )
 
-    logger.info(
-        "VECTOR STORE: ChromaDB storage took %.2f seconds",
-        time.perf_counter() - storage_start
-    )
+    logger.info("Documents stored successfully!")
 
-    logger.info(
-        "VECTOR STORE: Total time %.2f seconds",
-        time.perf_counter() - start_time
-    )
-
-    print("Documents stored successfully!")
-
-
-# ==========================================================
-# STORE PDF CHUNKS
-# ==========================================================
 
 def store_pdf_chunks(chunks, filename):
-    """Store PDF chunks in small batches with timing logs."""
 
     if not chunks:
         raise ValueError("No text chunks found in PDF.")
 
-    total_start = time.perf_counter()
+    start_time = time.time()
 
     logger.info(
-        "VECTOR STORE: Started indexing %d chunks",
+        "VECTOR STORE: Started indexing %s chunks",
         len(chunks)
-    )
-
-    # Remove previous chunks from this same PDF
-    delete_start = time.perf_counter()
-
-    collection.delete(
-        where={"source": filename}
-    )
-
-    logger.info(
-        "VECTOR STORE: Delete operation took %.2f seconds",
-        time.perf_counter() - delete_start
     )
 
     batch_size = 10
@@ -108,22 +55,18 @@ def store_pdf_chunks(chunks, filename):
         batch = chunks[start:start + batch_size]
 
         logger.info(
-            "VECTOR STORE: Processing batch starting at %d",
-            start
+            "VECTOR STORE: Starting embedding generation"
         )
 
-        # Generate embeddings
-        embedding_start = time.perf_counter()
+        embedding_start = time.time()
 
         embeddings = generate_embeddings(batch)
 
         logger.info(
-            "VECTOR STORE: Embedding generation for %d chunks took %.2f seconds",
-            len(batch),
-            time.perf_counter() - embedding_start
+            "VECTOR STORE: Embedding completed in %.2f seconds",
+            time.time() - embedding_start
         )
 
-        # Generate unique IDs
         ids = [
             str(uuid.uuid5(
                 uuid.NAMESPACE_URL,
@@ -132,7 +75,6 @@ def store_pdf_chunks(chunks, filename):
             for i in range(len(batch))
         ]
 
-        # Create metadata
         metadatas = [
             {
                 "source": filename,
@@ -141,8 +83,9 @@ def store_pdf_chunks(chunks, filename):
             for i in range(len(batch))
         ]
 
-        # Store batch in ChromaDB
-        storage_start = time.perf_counter()
+        logger.info("VECTOR STORE: Starting ChromaDB upsert")
+
+        upsert_start = time.time()
 
         collection.upsert(
             ids=ids,
@@ -152,34 +95,36 @@ def store_pdf_chunks(chunks, filename):
         )
 
         logger.info(
-            "VECTOR STORE: ChromaDB upsert for %d chunks took %.2f seconds",
-            len(batch),
-            time.perf_counter() - storage_start
+            "VECTOR STORE: Upsert completed in %.2f seconds",
+            time.time() - upsert_start
         )
 
-        print(
-            f"Processed {start + len(batch)} / {len(chunks)} chunks"
+        logger.info(
+            "Processed %s / %s chunks",
+            start + len(batch),
+            len(chunks)
         )
 
     logger.info(
-        "VECTOR STORE: Total indexing time %.2f seconds",
-        time.perf_counter() - total_start
+        "VECTOR STORE: Successfully indexed %s",
+        filename
     )
 
-    print(f"Successfully indexed {filename}")
-    print(f"Total chunks stored: {len(chunks)}")
+    logger.info(
+        "VECTOR STORE: Total indexing time %.2f seconds",
+        time.time() - start_time
+    )
 
-
-# ==========================================================
-# SEARCH DOCUMENTS
-# ==========================================================
 
 def search_documents(query, top_k=3):
 
     total_documents = collection.count()
 
     if total_documents == 0:
-        return {"documents": [[]], "metadatas": [[]]}
+        return {
+            "documents": [[]],
+            "metadatas": [[]]
+        }
 
     query_embedding = generate_embeddings([query])
 
@@ -189,22 +134,3 @@ def search_documents(query, top_k=3):
     )
 
     return results
-
-
-# ==========================================================
-# TEST SEMANTIC SEARCH
-# ==========================================================
-
-if __name__ == "__main__":
-
-    results = search_documents("What is FlowMind AI?")
-
-    print("\nSemantic Search Results:")
-
-    if results["documents"] and results["documents"][0]:
-
-        for document in results["documents"][0]:
-            print("\nDocument:", document)
-
-    else:
-        print("No documents found.")
