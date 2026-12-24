@@ -3,6 +3,7 @@ import os
 import re
 import uuid
 import logging
+import time
 
 from functools import wraps
 
@@ -671,7 +672,7 @@ def chat():
 
 
 # ==========================================================
-# 14. PDF UPLOAD API
+# 14. PDF UPLOAD API - WITH TIMING LOGS
 # ==========================================================
 
 @app.route("/api/upload", methods=["POST"])
@@ -679,10 +680,13 @@ def chat():
 def upload():
 
     file_path = None
-
     text_path = None
 
+    upload_start = time.perf_counter()
+
     try:
+
+        app.logger.info("UPLOAD: Started")
 
         file = request.files.get("file")
 
@@ -715,9 +719,27 @@ def upload():
             unique_name
         )
 
+        # Stage 1: Save PDF
+
+        stage_start = time.perf_counter()
+
         file.save(file_path)
 
+        app.logger.info(
+            "UPLOAD: File save took %.2f seconds",
+            time.perf_counter() - stage_start
+        )
+
+        # Stage 2: Extract PDF text
+
+        stage_start = time.perf_counter()
+
         extracted_text = extract_text(file_path)
+
+        app.logger.info(
+            "UPLOAD: PDF extraction took %.2f seconds",
+            time.perf_counter() - stage_start
+        )
 
         if not extracted_text or not extracted_text.strip():
 
@@ -725,7 +747,17 @@ def upload():
                 "No readable text found in the PDF."
             )
 
+        # Stage 3: Split text into chunks
+
+        stage_start = time.perf_counter()
+
         chunks = split_text(extracted_text)
+
+        app.logger.info(
+            "UPLOAD: Chunking took %.2f seconds; chunks=%d",
+            time.perf_counter() - stage_start,
+            len(chunks)
+        )
 
         if not chunks:
 
@@ -733,10 +765,23 @@ def upload():
                 "Unable to create document chunks."
             )
 
+        # Stage 4: Generate embeddings and store in ChromaDB
+
+        stage_start = time.perf_counter()
+
         store_pdf_chunks(
             chunks,
             unique_name
         )
+
+        app.logger.info(
+            "UPLOAD: ChromaDB indexing took %.2f seconds",
+            time.perf_counter() - stage_start
+        )
+
+        # Stage 5: Save extracted text
+
+        stage_start = time.perf_counter()
 
         text_path = file_path + ".txt"
 
@@ -747,6 +792,18 @@ def upload():
         ) as text_file:
 
             text_file.write(extracted_text)
+
+        app.logger.info(
+            "UPLOAD: Text save took %.2f seconds",
+            time.perf_counter() - stage_start
+        )
+
+        # Total upload time
+
+        app.logger.info(
+            "UPLOAD: Total time %.2f seconds",
+            time.perf_counter() - upload_start
+        )
 
         return jsonify({
 
@@ -768,17 +825,18 @@ def upload():
 
         app.logger.exception("PDF upload failed")
 
-        # Remove failed upload files.
-        # Note: if vector indexing partially succeeded,
-        # its stored chunks may require separate cleanup.
+        # Remove failed upload files
 
         for path in (file_path, text_path):
 
             if path and os.path.exists(path):
 
                 try:
+
                     os.remove(path)
+
                 except OSError:
+
                     app.logger.exception(
                         "Could not remove failed upload file."
                     )
