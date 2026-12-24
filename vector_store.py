@@ -1,3 +1,4 @@
+
 import chromadb
 import uuid
 from embedding import generate_embeddings
@@ -29,7 +30,7 @@ def store_documents(documents):
 
 
 def store_pdf_chunks(chunks, filename):
-    """Store or replace chunks belonging to one PDF."""
+    """Store PDF chunks in small batches."""
 
     if not chunks:
         raise ValueError("No text chunks found in PDF.")
@@ -39,27 +40,43 @@ def store_pdf_chunks(chunks, filename):
         where={"source": filename}
     )
 
-    embeddings = generate_embeddings(chunks)
+    batch_size = 10
 
-    ids = [
-        str(uuid.uuid5(uuid.NAMESPACE_URL, f"{filename}_{i}"))
-        for i in range(len(chunks))
-    ]
+    # Process chunks batch by batch
+    for start in range(0, len(chunks), batch_size):
 
-    metadatas = [
-        {
-            "source": filename,
-            "chunk_index": i
-        }
-        for i in range(len(chunks))
-    ]
+        batch = chunks[start:start + batch_size]
 
-    collection.upsert(
-        ids=ids,
-        documents=chunks,
-        embeddings=embeddings,
-        metadatas=metadatas
-    )
+        # Generate embeddings for current batch
+        embeddings = generate_embeddings(batch)
+
+        # Generate unique IDs
+        ids = [
+            str(uuid.uuid5(
+                uuid.NAMESPACE_URL,
+                f"{filename}_{start + i}"
+            ))
+            for i in range(len(batch))
+        ]
+
+        # Create metadata
+        metadatas = [
+            {
+                "source": filename,
+                "chunk_index": start + i
+            }
+            for i in range(len(batch))
+        ]
+
+        # Store batch in ChromaDB
+        collection.upsert(
+            ids=ids,
+            documents=batch,
+            embeddings=embeddings,
+            metadatas=metadatas
+        )
+
+        print(f"Processed {start + len(batch)} / {len(chunks)} chunks")
 
     print(f"Successfully indexed {filename}")
     print(f"Total chunks stored: {len(chunks)}")
