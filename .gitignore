@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+
+uploads/
+chroma_db/
+
+venv/
+venv312/
+__pycache__/
+*.pyc

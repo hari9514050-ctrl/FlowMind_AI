@@ -1,0 +1,460 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090D1B">
+
+    <title>FlowMind AI - Enterprise RAG Platform</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+
+<body>
+
+
+<aside class="sidebar">
+
+    <!-- LOGO -->
+    <div class="logo">✧ FlowMind AI</div>
+
+    <!-- NEW CHAT -->
+    <button type="button"
+            class="sidebar-action"
+            onclick="newChat()">
+
+        <svg viewBox="0 0 24 24" width="20" height="20"
+             fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14"/>
+        </svg>
+
+        <span>New Chat</span>
+    </button>
+
+    <!-- UPLOAD DOCUMENT -->
+    <button type="button"
+            class="sidebar-action upload-main-btn"
+            onclick="requireLogin(() => document.getElementById('file').click())">
+
+        <svg viewBox="0 0 24 24" width="20" height="20"
+             fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round"
+             stroke-linejoin="round">
+            <path d="M12 16V4"/>
+            <path d="m7 9 5-5 5 5"/>
+            <path d="M4 16v4h16v-4"/>
+        </svg>
+
+        <span>Upload Document</span>
+    </button>
+
+    <!-- SEARCH HISTORY -->
+    <div class="sidebar-section">
+
+        <div class="sidebar-heading">
+            <svg viewBox="0 0 24 24" width="17" height="17"
+                 fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round">
+                <path d="M3 12a9 9 0 1 0 3-6.7"/>
+                <path d="M3 4v5h5"/>
+                <path d="M12 7v5l3 2"/>
+            </svg>
+
+            <span>Search History</span>
+        </div>
+
+        <div class="section-content">
+
+            <div class="search-wrapper">
+
+                <svg viewBox="0 0 24 24" width="18" height="18"
+                     fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="m20 20-4-4"/>
+                </svg>
+
+                <input type="text"
+                       class="search-box"
+                       id="historySearch"
+                       placeholder="Search conversations...">
+
+            </div>
+
+            <div class="history-list" id="historyList">
+                <div class="empty-state">
+                    No conversations yet.
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- MY DOCUMENTS -->
+    <div class="sidebar-section">
+
+        <div class="sidebar-heading">
+
+            <svg viewBox="0 0 24 24" width="18" height="18"
+                 fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round"
+                 stroke-linejoin="round">
+                <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            </svg>
+
+            <span>My Documents</span>
+        </div>
+
+        <div class="section-content">
+
+            <div class="document-list" id="documentList">
+                <div class="empty-state">
+                    Login to view documents.
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- PROFILE -->
+    <div class="sidebar-bottom">
+
+        <button type="button"
+                class="profile-button"
+                id="sidebarAuthButton"
+                onclick="handleAuthButton()">
+
+            <svg viewBox="0 0 24 24" width="23" height="23"
+                 fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round">
+                <circle cx="12" cy="8" r="4"/>
+                <path d="M4 21a8 8 0 0 1 16 0"/>
+            </svg>
+
+            <span>Login / Sign up</span>
+        </button>
+
+    </div>
+
+</aside>
+
+
+
+<!-- MAIN CONTENT -->
+
+<main class="main">
+
+    <!-- TOPBAR -->
+
+    <div class="topbar">
+
+        <span>FlowMind AI</span>
+
+        <div class="top-actions">
+
+            <button type="button"
+                    class="new-chat-top"
+                    onclick="newChat()">
+                ✚ New Chat
+            </button>
+
+            <button type="button"
+                    class="login-btn"
+                    id="topLoginButton"
+                    onclick="handleAuthButton()">
+                Login
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <!-- CHAT AREA -->
+
+    <div class="chat-area" id="chatArea">
+
+        <div class="welcome" id="welcome">
+
+            <div class="icon-orbit">
+
+                <div class="ai-icon">
+
+                    <svg class="robot-icon"
+                         viewBox="0 0 180 180"
+                         xmlns="http://www.w3.org/2000/svg">
+
+                        <defs>
+
+                            <linearGradient id="bodyGlow"
+                                            x1="0" y1="0"
+                                            x2="1" y2="1">
+
+                                <stop offset="0%" stop-color="#67E8F9"/>
+                                <stop offset="50%" stop-color="#2563EB"/>
+                                <stop offset="100%" stop-color="#9333EA"/>
+
+                            </linearGradient>
+
+                            <filter id="glow">
+
+                                <feGaussianBlur stdDeviation="3"
+                                                result="blur"/>
+
+                                <feMerge>
+                                    <feMergeNode in="blur"/>
+                                    <feMergeNode in="SourceGraphic"/>
+                                </feMerge>
+
+                            </filter>
+
+                        </defs>
+
+                        <path d="M90 39 L90 20"
+                              stroke="#38BDF8"
+                              stroke-width="6"
+                              stroke-linecap="round"/>
+
+                        <circle cx="90" cy="16" r="9"
+                                fill="#38E8FF"
+                                filter="url(#glow)"/>
+
+                        <rect x="9" y="67"
+                              width="24" height="58"
+                              rx="12"
+                              fill="url(#bodyGlow)"
+                              stroke="#38E8FF"
+                              stroke-width="2"/>
+
+                        <rect x="147" y="67"
+                              width="24" height="58"
+                              rx="12"
+                              fill="url(#bodyGlow)"
+                              stroke="#38E8FF"
+                              stroke-width="2"/>
+
+                        <path d="M42 49 Q42 31 61 31 H119
+                                 Q138 31 138 50 V119
+                                 Q138 139 119 139 H83
+                                 L57 158 L63 139
+                                 Q42 136 42 117 Z"
+                              fill="#101B45"
+                              stroke="url(#bodyGlow)"
+                              stroke-width="4"/>
+
+                        <rect x="52" y="49"
+                              width="76" height="76"
+                              rx="25"
+                              fill="#080D20"
+                              stroke="#536DDE"
+                              stroke-width="2"/>
+
+                        <path d="M67 85 Q77 67 87 85"
+                              fill="none"
+                              stroke="#38E8FF"
+                              stroke-width="6"
+                              stroke-linecap="round"
+                              filter="url(#glow)"/>
+
+                        <path d="M93 85 Q103 67 113 85"
+                              fill="none"
+                              stroke="#38E8FF"
+                              stroke-width="6"
+                              stroke-linecap="round"
+                              filter="url(#glow)"/>
+
+                        <path d="M78 101 Q90 116 102 101"
+                              fill="none"
+                              stroke="#38E8FF"
+                              stroke-width="5"
+                              stroke-linecap="round"/>
+
+                        <g class="floating-chat">
+
+                            <path d="M119 15 Q119 8 127 8 H165
+                                     Q173 8 173 16 V42
+                                     Q173 50 165 50 H143
+                                     L132 60 L134 50 H127
+                                     Q119 50 119 42 Z"
+                                  fill="#153B91"
+                                  stroke="#38BDF8"
+                                  stroke-width="2"/>
+
+                            <g fill="#38E8FF" filter="url(#glow)">
+                                <circle cx="137" cy="29" r="3.5"/>
+                                <circle cx="147" cy="29" r="3.5"/>
+                                <circle cx="157" cy="29" r="3.5"/>
+                            </g>
+
+                        </g>
+
+                    </svg>
+
+                </div>
+
+            </div>
+
+            <h1>Got Something on Your Mind?</h1>
+
+            <p>
+                Welcome to FlowMind AI.
+                Upload your documents and get intelligent answers.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- INPUT AREA -->
+
+    <div class="bottom">
+
+        <div class="upload-status" id="uploadStatus"></div>
+
+        <div class="input-box">
+
+            <label for="file"
+                   class="attach"
+                   title="Upload PDF">
+                ＋
+            </label>
+
+            <input type="file"
+                   id="file"
+                   accept=".pdf,application/pdf"
+                   hidden>
+
+            <input type="text"
+                   id="userInput"
+                   placeholder="Ask anything about your documents..."
+                   autocomplete="off"
+                   aria-label="Ask FlowMind AI a question">
+
+            <button type="button"
+                    class="send"
+                    id="sendButton"
+                    title="Send message"
+                    aria-label="Send message">
+                ↑
+            </button>
+
+        </div>
+
+        <p>
+            FlowMind AI can make mistakes. Verify important information.
+        </p>
+
+    </div>
+
+</main>
+
+
+<!-- AUTHENTICATION MODAL -->
+
+<div class="modal" id="authModal">
+
+    <div class="auth-card" id="authCard">
+
+        <button type="button"
+                class="auth-close"
+                onclick="closeAuth()"
+                aria-label="Close">
+            ×
+        </button>
+
+        <div class="auth-logo">
+
+            <svg viewBox="0 0 180 180"
+                 width="55"
+                 height="55"
+                 xmlns="http://www.w3.org/2000/svg">
+
+                <rect x="35" y="40"
+                      width="110" height="100"
+                      rx="30"
+                      fill="#101B45"
+                      stroke="#38BDF8"
+                      stroke-width="4"/>
+
+                <circle cx="70" cy="85" r="7" fill="#38E8FF"/>
+                <circle cx="110" cy="85" r="7" fill="#38E8FF"/>
+
+                <path d="M75 110 Q90 125 105 110"
+                      fill="none"
+                      stroke="#38E8FF"
+                      stroke-width="5"
+                      stroke-linecap="round"/>
+
+            </svg>
+
+        </div>
+
+        <h2>Welcome to FlowMind AI</h2>
+
+        <p class="auth-description">
+            Log in or create an account to continue.
+        </p>
+
+        <a href="/auth/google" class="google-btn">
+            <span class="google-icon">G</span>
+            Continue with Google
+        </a>
+
+        <div class="divider">OR</div>
+
+        <form id="loginForm">
+
+            <input type="email"
+                   id="loginEmail"
+                   class="auth-input"
+                   placeholder="Email address"
+                   autocomplete="email"
+                   required>
+
+            <input type="password"
+                   id="loginPassword"
+                   class="auth-input"
+                   placeholder="Password"
+                   autocomplete="current-password"
+                   required>
+
+            <button type="submit" class="auth-submit">
+                Continue with email
+            </button>
+
+        </form>
+
+        <div class="auth-error" id="authError" role="alert"></div>
+
+        <div class="auth-switch" id="authSwitch">
+
+            Don't have an account?
+
+            <a class="auth-link" onclick="showSignup()">
+                Sign up
+            </a>
+
+        </div>
+
+        <div class="auth-footer">
+            Use FlowMind AI responsibly.
+        </div>
+
+    </div>
+
+</div>
+
+</body>
+</html>
